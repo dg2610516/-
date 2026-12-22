@@ -398,9 +398,9 @@ const view3d=(()=>{
   const ball=(r)=>new T.SphereGeometry(r,24,18),tube=(a,b,h)=>new T.CylinderGeometry(a,b,h,32),box=(x,y,z)=>new T.BoxGeometry(x,y,z);
   // rooftop: floor, table, moon, stars, lanterns
   add(scene,tube(6,6,.1),mat(0x2b2752),0,-1.05,0);
-  add(scene,tube(1.75,1.75,.16),mat(0x9a6440),0,0,0);
-  add(scene,tube(1.55,1.55,.02),mat(0x1f6f6a),0,.09,0);
-  add(scene,tube(.22,.5,1),mat(0x6d442d),0,-.55,0);
+  add(scene,tube(2.4,2.4,.16),mat(0x9a6440),0,0,0);
+  add(scene,tube(2.17,2.17,.02),mat(0x1f6f6a),0,.09,0);
+  add(scene,tube(.32,.7,1),mat(0x6d442d),0,-.55,0);
   add(scene,ball(.55),new T.MeshBasicMaterial({color:0xfff1bd}),3.2,3.3,-6);
   for(let i=0;i<70;i++)add(scene,ball(.018+(i%3)*.008),new T.MeshBasicMaterial({color:0xffffff}),((i*73)%140)/10-7,.8+((i*37)%45)/10,-6.5);
   for(let i=0;i<13;i++){const x=(i-6)*.55;add(scene,ball(.075),new T.MeshBasicMaterial({color:[0xffcf5c,0xff8a7a,0x8fe0d4][i%3]}),x,2.15+x*x*.045,-2.6)}
@@ -438,12 +438,12 @@ const view3d=(()=>{
     const t=new T.CanvasTexture(c);t.anisotropy=8;return t;
   }
   const flat=map=>[edge,edge,new T.MeshBasicMaterial({map}),edge,edge,edge];
-  const PILE=new T.Vector3(-.4,.14,.15),PLAY=new T.Vector3(.4,.14,.15);
+  const PILE=new T.Vector3(-.45,.14,.1),PLAY=new T.Vector3(.45,.14,.1);
   let deck3,top3,shown='';
   function cards(){
     if(!deck3){
-      deck3=add(scene,box(.56,.09,.81),flat(paint('★','back','#2a2550')),PILE.x,PILE.y,PILE.z);
-      top3=add(scene,box(.56,.02,.81),edge,PLAY.x,.115,PLAY.z);top3.rotation.y=-.08;
+      deck3=add(scene,box(.66,.09,.96),flat(paint('★','back','#2a2550')),PILE.x,PILE.y,PILE.z);
+      top3=add(scene,box(.66,.02,.96),edge,PLAY.x,.115,PLAY.z);top3.rotation.y=-.08;
     }
     const c=topCard(),key=c.c+c.v+S.color;
     if(key===shown)return;shown=key;
@@ -453,7 +453,7 @@ const view3d=(()=>{
   // drag to look around
   // the player stays in the chair and only turns their head
   function place(){
-    const eye=[0,1.95,3.25],down=Math.atan2(1.65,3.55)-pitch;
+    const eye=[0,2.25,3.7],down=Math.atan2(2,4.2)-pitch;
     cam.position.set(...eye);
     cam.lookAt(eye[0]-Math.sin(yaw)*Math.cos(down),eye[1]-Math.sin(down),eye[2]-Math.cos(yaw)*Math.cos(down));
     cam.updateMatrixWorld();
@@ -498,8 +498,8 @@ const view3d=(()=>{
       if(!rel&&me>=0)continue;
       // the viewer sits at the camera; everyone else spreads along the far side
       const others=me<0?n:n-1,k=me<0?rel:rel-1;
-      const a=others<2?0:(k/(others-1)-.5)*(others>2?2.5:1.6);
-      const s=figure(p);s.g.position.set(Math.sin(a)*2.05,0,-Math.cos(a)*1.75);s.g.lookAt(0,0,.9);
+      const a=others<2?0:(k/(others-1)-.5)*(others>2?1.9:1.3);
+      const s=figure(p);s.g.position.set(Math.sin(a)*2.72,0,-Math.cos(a)*2.55);s.g.lookAt(0,0,.9);
       const count=Math.min(S.hands[p].length,10);
       for(let i=0;i<count;i++){
         const c=add(s.fan,cardGeo,sides,(i-(count-1)/2)*.085,-Math.abs(i-(count-1)/2)*.012,i*.008);
