@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한 장 남았다</title>
+<meta name="claude:search" content="색이나 숫자를 맞춰 손패를 먼저 비우는 카드 게임. 컴퓨터 상대 1~3명과 겨룬다. 원카드류의 버리기 카드 게임이다.">
+<style>
+:root{--bg:#14322e;--fg:#f4f1e8;--dim:#a9c2bb;--panel:#1d453f}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif;min-height:100vh;display:flex;justify-content:center}
+main{width:100%;max-width:760px;padding:12px;box-sizing:border-box;text-align:center}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 18px;background:var(--fg);color:#14322e;font-weight:700}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+h1{font-size:22px;margin:6px 0}
+#code{font:inherit;padding:9px;border-radius:10px;border:0;width:9em;text-align:center}
+#bots{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.bot{background:var(--panel);border-radius:12px;padding:8px 14px;border:2px solid transparent;min-width:90px}
+.turn{border-color:#ffd45c}
+#table{display:flex;gap:24px;justify-content:center;align-items:center;margin:18px 0 8px}
+.card{width:66px;height:96px;border-radius:12px;border:3px solid #fff;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;font-size:28px;padding:0;text-shadow:0 2px 3px #0006;flex:none;box-sizing:border-box}
+.card small{font-size:15px}.card.word{font-size:17px}
+.c0{background:#e4604e}.c1{background:#16918a}.c2{background:#7656b8}.c3{background:#c58a12}
+.wild{background:#23232b}.back{background:repeating-linear-gradient(45deg,#2b5b54,#2b5b54 8px,#39726a 8px,#39726a 16px)}
+#msg{min-height:44px;color:var(--dim)}
+#hand{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:14px 0}
+#hand .card:disabled{cursor:default}
+#actions,#picker,#start{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+#picker button{color:#fff}
+[hidden]{display:none!important}
+details{margin-top:14px;color:var(--dim);text-align:left;font-size:14px}
+</style>
+<h1>한 장 남았다</h1>
+<div id="start">
+  <button data-n="1">컴퓨터 1명</button><button data-n="2">컴퓨터 2명</button><button data-n="3">컴퓨터 3명</button>
+  <button data-f="2">친구랑 2명</button><button data-f="3">친구랑 3명</button><button data-f="4">친구랑 4명</button>
+</div>
+<div id="online">
+  <p>각자 폰으로 함께하기</p>
+  <button id="host">방 만들기</button>
+  <input id="code" inputmode="numeric" maxlength="6" placeholder="방 코드 6자리" aria-label="방 코드">
+  <button id="join">들어가기</button>
+  <p id="lobby" aria-live="polite"></p>
+  <button id="go" hidden>게임 시작</button>
+</div>
+<div id="game" hidden>
+  <div id="bots"></div>
+  <div id="table">
+    <button id="deck" class="card back" aria-label="카드 뽑기"></button>
+    <div id="top"></div>
+  </div>
+  <div id="color"></div>
+  <p id="msg" aria-live="polite"></p>
+  <div id="picker" hidden></div>
+  <div id="actions">
+    <button id="show" hidden></button>
+    <button id="call">"한 장!" 외치기</button>
+    <button id="take" hidden></button>
+    <button id="pass" hidden>넘기기</button>
+    <button id="again" hidden>다시 하기</button>
+  </div>
+  <div id="hand"></div>
+</div>
+<details>
+  <summary>규칙</summary>
+  <p><b>각자 폰</b>: 한 명이 방을 만들고 나머지는 코드를 입력합니다(2~4명).</p>
+  <p><b>친구랑 하기</b>: 폰 하나를 돌려 가며 합니다. 차례가 바뀌면 손패가 가려지니, 다음 사람에게 넘긴 뒤 "패 보기"를 누르세요.</p>
+  <p>7장씩 받고 시작합니다. 바닥 카드와 <b>색이나 숫자(기호)</b>가 같은 카드를 냅니다. 낼 게 없으면 왼쪽 더미를 눌러 한 장 뽑습니다. 손패를 먼저 비우면 승리합니다.</p>
+  <p><b>+4</b>는 현재 색과 같은 카드가 손에 없을 때만 낼 수 있습니다.</p>
+  <p><b>쉼</b>: 다음 사람 건너뜀 · <b>거꾸로</b>: 순서 반대(2명일 땐 한 번 더) · <b>+2</b>: 다음 사람 2장 · <b>색변경</b>: 원하는 색 선택 · <b>+4</b>: 색 선택 + 다음 사람 4장</p>
+  <p><b>플러스 막기</b>: 숫자 카드로는 못 막습니다. +2는 +2나 +4로, +4는 +4로 막으면 장수가 쌓여 다음 사람에게 넘어갑니다. 못 막으면 쌓인 만큼 받고 쉽니다.</p>
+  <p>카드가 2장일 때, 내기 <b>전에</b> "한 장!"을 누르세요. 안 누르면 벌칙으로 2장을 받습니다.</p>
+</details>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script>
+const COLORS=['산호','청록','보라','겨자'],SHAPES=['●','▲','■','★'],LABEL={skip:'쉼',rev:'거꾸로',d2:'+2',wild:'색변경',w4:'+4'};
+const $=id=>document.getElementById(id);
+let S=null,timer=null,moves=[];
+const net={role:null,peer:null,me:0,conns:[],link:null};
+const still=()=>!window.matchMedia||matchMedia('(prefers-reduced-motion:reduce)').matches;
+const rect=e=>e&&e.getBoundingClientRect?e.getBoundingClientRect():null;
+function fly(card,from,to,delay){
+  if(!from||!to||!card.animate)return;
+  card.style.cssText=`position:fixed;left:0;top:0;margin:0;pointer-events:none;z-index:9`;
+  document.body.appendChild(card);
+  const at=r=>`translate(${r.left+r.width/2-33}px,${r.top+r.height/2-48}px)`;
+  card.animate([{transform:at(from)+' rotate(-12deg)'},{transform:at(to)+' rotate(0deg)'}],
+    {duration:450,delay,easing:'ease-in-out',fill:'both'}).onfinish=()=>card.remove();
+}
+const appear=(e,delay)=>e&&e.animate&&e.animate([{opacity:0},{opacity:0}],{duration:delay+450});
+function animateMoves(v){
+  const list=moves;moves=[];
+  if(still())return;
+  let delay=0,mine=list.filter(m=>m.p===v&&!m.card).length;
+  const hand=$('hand').children,box=p=>Array.from($('bots').children||[]).find(e=>e.dataset.p==p);
+  for(const m of list){
+    if(m.card){
+      fly(cardEl(m.card,'div'),m.from,rect($('top').firstChild),delay);
+      appear($('top').firstChild,delay);delay+=250;
+    }else{
+      const own=m.p===v,target=own?hand[hand.length-mine--]:box(m.p);
+      const back=document.createElement('div');back.className='card back';
+      fly(back,rect($('deck')),rect(target),delay);
+      if(own)appear(target,delay);
+      delay+=130;
+    }
+  }
+}
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+function makeDeck(){
+  const d=[];
+  for(let c=0;c<4;c++){
+    d.push({c,v:'0'});
+    for(const v of ['1','2','3','4','5','6','7','8','9','skip','rev','d2'])d.push({c,v},{c,v});
+  }
+  for(let i=0;i<4;i++)d.push({c:-1,v:'wild'},{c:-1,v:'w4'});
+  return shuffle(d);
+}
+function start(n,friends){
+  clearTimeout(timer);
+  const deck=makeDeck(),hands=[];
+  for(let p=0;p<=n;p++)hands.push(deck.splice(0,7));
+  const top=deck.splice(deck.findIndex(x=>x.v!=='w4'),1)[0];
+  moves=[];
+  S={deck,hands,pile:[top],color:top.c,turn:0,dir:1,called:false,drawn:null,pick:null,over:false,choose:false,pending:0,friends:!!friends,seen:-1,msg:'게임을 시작합니다.'};
+  if(top.v==='skip'){S.turn=next();S.msg='첫 카드가 쉼이라 '+name(0)+' 건너뜁니다.'}
+  if(top.v==='rev'){S.dir=-1;S.turn=n;S.msg='첫 카드가 거꾸로라 반대 방향으로 '+name(n)+'부터 시작합니다.'}
+  if(top.v==='d2'){S.pending=2;S.msg='첫 카드가 +2입니다. +로 막거나 2장을 받으세요.'}
+  if(top.v==='wild'){S.choose=true;S.msg='첫 카드가 색변경입니다. 색을 고르세요.'}
+  render();
+}
+const name=p=>S.friends||net.role?'플레이어 '+(p+1):p?'컴퓨터 '+p:'당신';
+const human=p=>S.friends||p===0;
+const viewer=()=>net.role?net.me:S.friends?(S.seen!==S.turn&&!S.over?-1:S.turn):0;
+const topCard=()=>S.pile[S.pile.length-1];
+const playable=(x,p=S.turn)=>S.pending?x.v==='w4'||(x.v==='d2'&&topCard().v==='d2'):x.v==='w4'?!S.hands[p].some(y=>y.c===S.color):x.c===-1||x.c===S.color||x.v===topCard().v;
+const next=(steps=1)=>{const n=S.hands.length;return(((S.turn+S.dir*steps)%n)+n)%n};
+function draw(p,n){
+  for(let i=0;i<n;i++){
+    if(!S.deck.length){const t=S.pile.pop();S.deck=shuffle(S.pile);S.pile=[t]}
+    if(S.deck.length){S.hands[p].push(S.deck.pop());moves.push({p})}
+  }
+}
+function play(p,i,color){
+  const h=S.hands[p],card=h.splice(i,1)[0];
+  moves.push({p,card,i});
+  S.pile.push(card);S.color=card.c===-1?color:card.c;S.drawn=null;S.pick=null;
+  let msg=`${name(p)}: ${LABEL[card.v]||card.v} 냈습니다.`;
+  if(card.c===-1)msg+=` 색은 ${COLORS[color]}.`;
+  if(h.length===1){
+    if(human(p)&&!S.called){draw(p,2);msg+=' "한 장!"을 안 외쳐서 2장 받았습니다.'}
+    else msg+=` ${name(p)} "한 장!"`;
+  }
+  S.called=false;
+  let steps=1;
+  if(card.v==='rev'){S.dir*=-1;if(S.hands.length===2)steps=2}
+  if(card.v==='skip')steps=2;
+  if(card.v==='d2'||card.v==='w4'){S.pending+=card.v==='d2'?2:4;msg+=` ${name(next())}: +로 막거나 ${S.pending}장을 받아야 합니다.`}
+  if(!h.length){S.over=true;S.msg=S.friends?`${name(p)} 승리!`:p?`${name(p)} 승리! 다시 도전해 보세요.`:'당신이 이겼습니다!';return render()}
+  S.turn=next(steps);S.msg=msg;render();
+}
+function endTurn(msg){S.drawn=null;S.called=false;S.turn=next();S.msg=msg;render()}
+function take(){
+  const n=S.pending;S.pending=0;draw(S.turn,n);
+  endTurn(`${name(S.turn)}: ${n}장 받고 쉽니다.`);
+}
+function botMove(){
+  const p=S.turn,h=S.hands[p];
+  let options=h.map((x,i)=>i).filter(i=>playable(h[i],p));
+  if(!options.length){
+    if(S.pending)return take();
+    draw(p,1);
+    if(h.length&&playable(h[h.length-1]))options=[h.length-1];
+    else return endTurn(`${name(p)}: 한 장 뽑고 넘겼습니다.`);
+  }
+  options.sort((a,b)=>(h[a].c===-1)-(h[b].c===-1)||(h[b].v.length>1)-(h[a].v.length>1));
+  const count=c=>h.filter(x=>x.c===c).length;
+  const color=[0,1,2,3].sort((a,b)=>count(b)-count(a))[0];
+  play(p,options[0],color);
+}
+function cardEl(x,tag){
+  const e=document.createElement(tag),label=LABEL[x.v]||x.v;
+  e.className='card '+(x.c<0?'wild':'c'+x.c)+(label.length>2?' word':'');
+  e.innerHTML=`<small>${x.c<0?'◆':SHAPES[x.c]}</small>${label}`;
+  e.setAttribute('aria-label',(x.c<0?'':COLORS[x.c]+' ')+label);
+  return e;
+}
+function render(){
+  clearTimeout(timer);
+  $('start').hidden=true;$('game').hidden=false;
+  const v=viewer(),cover=v<0;
+  for(const m of moves)if(m.card)m.from=rect(m.p===v?($('hand').children||[])[m.i]:Array.from($('bots').children||[]).find(e=>e.dataset.p==m.p));
+  const mine=(net.role?v===S.turn:human(S.turn))&&!cover&&!S.over&&!S.choose;
+  $('bots').replaceChildren(...S.hands.map((h,p)=>p===v?null:((d)=>{
+    d.className='bot'+(S.turn===p&&!S.over?' turn':'');d.dataset.p=p;
+    d.textContent=`${name(p)} · ${h.length}장`;return d;
+  })(document.createElement('div'))).filter(Boolean));
+  $('top').replaceChildren(cardEl(topCard(),'div'));
+  $('color').textContent=`현재 색: ${SHAPES[S.color]} ${COLORS[S.color]} · 순서 ${S.dir>0?'→':'←'}`;
+  $('msg').textContent=S.msg+(mine?` (${name(S.turn)} 차례)`:'');
+  $('hand').replaceChildren(...(S.hands[v]||[]).map((x,i)=>{
+    const b=cardEl(x,'button'),ok=mine&&playable(x)&&(S.drawn===null||S.drawn===i);
+    b.disabled=!ok;if(ok)b.classList.add('ok');
+    b.onclick=()=>{if(x.c<0){S.pick=i;render()}else act({t:'play',i})};
+    return b;
+  }));
+  $('picker').hidden=cover||(S.pick===null&&!S.choose);
+  $('show').hidden=!cover;
+  $('show').textContent=name(S.turn)+' 패 보기';
+  $('picker').replaceChildren(...COLORS.map((n,c)=>{
+    const b=document.createElement('button');
+    b.className='c'+c;b.textContent=SHAPES[c]+' '+n;
+    b.onclick=()=>{if(S.choose)act({t:'color',c});else act({t:'play',i:S.pick,c})};return b;
+  }));
+  $('deck').disabled=!mine||S.drawn!==null;
+  $('pass').hidden=!mine||S.drawn===null;
+  $('take').hidden=!mine||!S.pending;
+  $('take').textContent=S.pending+'장 받기';
+  $('call').hidden=!mine||S.hands[v].length!==2;
+  $('call').textContent=S.called?'외쳤어요 ✓':'"한 장!" 외치기';
+  $('again').hidden=!S.over;
+  const wait=moves.length*150;
+  if(net.role==='host')broadcast();
+  animateMoves(v);
+  if(!S.over&&!human(S.turn)&&!S.choose)timer=setTimeout(botMove,1100+wait);
+}
+$('start').onclick=e=>{const {n,f}=e.target.dataset;if(n)start(+n);if(f)start(f-1,true)};
+function apply(p,a){
+  if(!S||S.over||p!==S.turn||!a)return;
+  const hand=S.hands[p];
+  if(a.t==='color'){if(S.choose&&COLORS[a.c]){S.choose=false;S.color=a.c;S.msg=COLORS[a.c]+' 색으로 시작합니다.';render()}return}
+  if(S.choose)return;
+  if(a.t==='play'){
+    const x=hand[a.i];
+    if(x&&playable(x,p)&&(S.drawn===null||S.drawn===a.i)&&(x.c>=0||COLORS[a.c]))play(p,a.i,a.c);
+  }else if(a.t==='call'){S.called=true;render()}
+  else if(a.t==='pass'){if(S.drawn!==null)endTurn('넘겼습니다.')}
+  else if(a.t==='take'||(a.t==='draw'&&S.pending)){if(S.pending)take()}
+  else if(a.t==='draw'&&S.drawn===null){
+    draw(p,1);const i=hand.length-1;
+    if(playable(hand[i],p)){S.drawn=i;S.msg='뽑은 카드를 낼 수 있습니다.';render()}
+    else endTurn(`${name(p)}: 한 장 뽑고 넘어갑니다.`);
+  }
+}
+function act(a){
+  S.pick=null;
+  if(net.role==='guest'){net.link.send(a);render()}else apply(S.turn,a);
+}
+$('deck').onclick=()=>act({t:'draw'});
+$('take').onclick=()=>act({t:'take'});
+$('pass').onclick=()=>act({t:'pass'});
+$('call').onclick=()=>act({t:'call'});
+$('show').onclick=()=>{S.seen=S.turn;render()};
+$('pass').onclick=()=>{S.pick=null;endTurn('넘겼습니다.')};
+$('call').onclick=()=>{S.called=true;render()};
+$('again').onclick=()=>{
+  if(net.role)return location.reload();
+  $('online').hidden=false;S=null;$('game').hidden=true;$('start').hidden=false};
+const say=t=>$('lobby').textContent=t;
+const hidden={c:-1,v:'?'};
+function broadcast(){
+  net.conns.forEach((c,k)=>{
+    const p=k+1;
+    c.send({state:{...S,pick:null,deck:[],pile:[topCard()],
+      drawn:S.turn===p?S.drawn:null,
+      hands:S.hands.map((h,q)=>q===p?h:h.map(()=>hidden))},moves,me:p});
+  });
+}
+function lost(){
+  if(!net.role)return;
+  clearTimeout(timer);$('game').hidden=true;$('go').hidden=true;
+  say('연결이 끊겼습니다. 새로고침해서 방을 다시 만들어 주세요.');
+  net.role=null;S=null;net.peer.destroy();
+}
+function begin(){
+  $('start').hidden=true;$('host').hidden=$('join').hidden=$('code').hidden=true;
+}
+$('host').onclick=()=>{
+  if(!window.Peer)return say('연결 기능을 불러오지 못했습니다.');
+  const code=String(100000+Math.random()*900000|0);
+  net.role='host';net.me=0;net.peer=new Peer('hanjang-room-'+code);begin();say('방을 만드는 중…');
+  const count=()=>{say(`방 코드 ${code} · 현재 ${net.conns.length+1}명`);$('go').hidden=!net.conns.length};
+  net.peer.on('open',count);
+  net.peer.on('error',()=>say('방을 만들지 못했습니다. 새로고침해 주세요.'));
+  net.peer.on('connection',c=>{
+    c.on('open',()=>{
+      if(S||net.conns.length>=3){c.send({full:true});return}
+      net.conns.push(c);count();
+      c.on('data',a=>apply(net.conns.indexOf(c)+1,a));
+      c.on('close',()=>{if(S)return lost();net.conns.splice(net.conns.indexOf(c),1);count()});
+    });
+  });
+};
+$('go').onclick=()=>{$('go').hidden=$('online').hidden=true;start(net.conns.length,true)};
+$('join').onclick=()=>{
+  const code=$('code').value.trim();
+  if(!/^\d{6}$/.test(code))return say('방 코드 6자리를 입력하세요.');
+  if(!window.Peer)return say('연결 기능을 불러오지 못했습니다.');
+  net.role='guest';net.peer=new Peer();begin();say('연결 중…');
+  net.peer.on('error',()=>{say('방에 들어가지 못했습니다. 코드를 확인하고 새로고침해 주세요.')});
+  net.peer.on('open',()=>{
+    net.link=net.peer.connect('hanjang-room-'+code,{reliable:true});
+    net.link.on('open',()=>say('들어왔습니다. 방장이 시작할 때까지 기다려 주세요.'));
+    net.link.on('close',lost);
+    net.link.on('data',d=>{
+      if(d.full)return say('방이 가득 찼거나 이미 시작했습니다.');
+      const pick=S&&S.turn===d.me&&d.state.turn===d.me?S.pick:null;
+      net.me=d.me;S=d.state;S.pick=pick;moves=d.moves;$('online').hidden=true;render();
+    });
+  });
+};
+$('start').addEventListener('click',e=>{if(e.target.dataset.n||e.target.dataset.f)$('online').hidden=true});
+window.claude?.hot?.snapshot(()=>S);
+const boot=d=>{if(d&&d.hands){S=d;render()}};
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
+</script>
+</body>
+</html>
