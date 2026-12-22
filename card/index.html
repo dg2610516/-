@@ -466,6 +466,15 @@ const view3d=(()=>{
     pitch=Math.min(.4,Math.max(-.2,pitch+(e.clientY-last[1])*.003));
     last=[e.clientX,e.clientY];move()};
   el.onpointerup=el.onpointercancel=()=>last=null;
+  // wheel or two-finger swipe turns the head without clicking; Shift looks up and down
+  stage.addEventListener('wheel',e=>{
+    if(e.ctrlKey)return;
+    e.preventDefault();
+    const d=(Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY)*(e.deltaMode===1?32:1);
+    if(e.shiftKey)pitch=Math.min(.4,Math.max(-.2,pitch+d*.001));
+    else yaw=Math.min(1.6,Math.max(-1.6,yaw-d*.002));
+    move();
+  },{passive:false});
   const home=document.createElement('button');home.id='home';home.textContent='정면 보기';stage.appendChild(home);
   home.onclick=()=>{yaw=pitch=0;move()};
   const cardGeo=box(.2,.3,.012),edge=mat(0xfff7e8),face=mat(0x2a2550);
