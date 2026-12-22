@@ -361,7 +361,11 @@ window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?
 .on3d #bots{position:absolute;inset:0;pointer-events:none;display:block}
 .on3d #bots .bot{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;min-width:0;padding:4px 9px;font-size:12px;background:#141130d9}
 .on3d #bots .turn{background:#ffcf5c;color:#221d45}
-.on3d #table{position:absolute;left:0;right:0;bottom:4px;margin:0;padding:0;background:none;max-width:none}
+.on3d #table{display:contents}
+.on3d #deck,.on3d #top{position:absolute;transform:translate(-50%,-50%);opacity:0;width:66px;height:96px;z-index:2}
+#stage canvas{touch-action:none;cursor:grab}
+#home{position:absolute;right:8px;bottom:6px;z-index:3;font-size:12px;padding:6px 10px;display:none}
+.on3d #home{display:block}
 .on3d h1{font-size:20px;margin:0}.on3d h1::after{display:none}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -404,17 +408,58 @@ const view3d=(()=>{
     ring.rotation.x=Math.PI/2;
     return{g,head,fan,ring};
   }
-  let seats=[],active=-1;
+  let seats=[],active=-1,yaw=0,pitch=0;
+  // draw pile and played card lie on the table
+  function paint(label,mark,color){
+    const c=document.createElement('canvas');c.width=200;c.height=290;const x=c.getContext('2d');
+    x.fillStyle='#fff7e8';x.fillRect(0,0,200,290);
+    x.fillStyle=color;x.beginPath();x.moveTo(16,272);x.lineTo(16,100);x.arc(100,100,84,Math.PI,0);x.lineTo(184,272);x.fill();
+    x.fillStyle=mark==='back'?'#ffcf5c':'#fff';x.textAlign='center';x.textBaseline='middle';
+    x.font=`900 ${label.length>2?48:104}px system-ui,sans-serif`;x.fillText(label,100,160);
+    if(mark!=='back'){x.font='30px system-ui';x.fillText(mark,160,250)}
+    const t=new T.CanvasTexture(c);t.anisotropy=8;return t;
+  }
+  const flat=map=>[edge,edge,new T.MeshBasicMaterial({map}),edge,edge,edge];
+  const PILE=new T.Vector3(-.4,.14,.15),PLAY=new T.Vector3(.4,.14,.15);
+  let deck3,top3,shown='';
+  function cards(){
+    if(!deck3){
+      deck3=add(scene,box(.56,.09,.81),flat(paint('★','back','#2a2550')),PILE.x,PILE.y,PILE.z);
+      top3=add(scene,box(.56,.02,.81),edge,PLAY.x,.115,PLAY.z);top3.rotation.y=-.08;
+    }
+    const c=topCard(),key=c.c+c.v+S.color;
+    if(key===shown)return;shown=key;
+    const col=c.c>=0?c.c:S.color;
+    top3.material=flat(paint(LABEL[c.v]||c.v,c.c<0?'◆':SHAPES[c.c],['#f0654f','#119e93','#7c5cd0','#d99411'][col]||'#2a2550'));
+  }
+  // drag to look around
+  function place(){
+    const back=Math.max(1,1.05/cam.aspect),R=Math.hypot(1.9,4.25)*back,e=Math.min(1.25,Math.max(.22,Math.atan2(1.9,4.25)+pitch));
+    cam.position.set(Math.sin(yaw)*Math.cos(e)*R,.2+Math.sin(e)*R,-.35+Math.cos(yaw)*Math.cos(e)*R);
+    cam.lookAt(0,.2,-.35);cam.updateMatrixWorld();
+  }
+  function move(){place();tags();gl.render(scene,cam)}
+  let last=null;const el=gl.domElement;
+  el.onpointerdown=e=>{last=[e.clientX,e.clientY];el.setPointerCapture(e.pointerId)};
+  el.onpointermove=e=>{if(!last)return;
+    yaw=Math.min(1.7,Math.max(-1.7,yaw-(e.clientX-last[0])*.008));
+    pitch=Math.min(.8,Math.max(-.2,pitch+(e.clientY-last[1])*.005));
+    last=[e.clientX,e.clientY];move()};
+  el.onpointerup=el.onpointercancel=()=>last=null;
+  const home=document.createElement('button');home.id='home';home.textContent='정면 보기';stage.appendChild(home);
+  home.onclick=()=>{yaw=pitch=0;move()};
   const cardGeo=box(.2,.3,.012),edge=mat(0xfff7e8),face=mat(0x2a2550);
   const sides=[edge,edge,edge,edge,face,face];
   function fit(){
     const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return false;
     gl.setSize(w,h,false);cam.aspect=w/h;
-    const back=Math.max(1,1.05/cam.aspect);
-    cam.position.set(0,.4+1.9*back,.2+3.9*back);cam.lookAt(0,.2,-.35);cam.updateProjectionMatrix();return true;
+    cam.updateProjectionMatrix();place();return true;
   }
   function tags(){
     const w=stage.clientWidth,h=stage.clientHeight,v=new T.Vector3();
+    for(const [id,at] of [['deck',PILE],['top',PLAY]]){
+      v.copy(at).project(cam);const e=$(id);e.style.left=(v.x+1)/2*w+'px';e.style.top=(1-v.y)/2*h+'px';
+    }
     for(const e of $('bots').children){
       const s=seats[e.dataset.p];
       if(!s){e.style.left='50%';e.style.top='62%';continue}
@@ -441,7 +486,7 @@ const view3d=(()=>{
       s.ring.visible=S.turn===p&&!S.over;scene.add(s.g);seats[p]=s;
     }
     active=S.over?-1:S.turn;
-    tags();gl.render(scene,cam);
+    cards();tags();gl.render(scene,cam);
   }
   const calm=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
   (function loop(t){
@@ -452,7 +497,7 @@ const view3d=(()=>{
       s.head.rotation.z=calm?0:Math.sin(t/900+p*2)*.07});
     gl.render(scene,cam);
   })(0);
-  addEventListener('resize',()=>{if(fit())tags()});
+  addEventListener('resize',()=>{if(fit())move()});
   return{sync};
 })();
 if(view3d&&S)render();
