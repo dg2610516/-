@@ -306,6 +306,22 @@ function broadcast(){
       hands:S.hands.map((h,q)=>q===p?h:h.map(()=>hidden))},moves,me:p});
   });
 }
+let looks={},lookTimer=null,myLook=[0,0];
+function shareLooks(){
+  if(view3d)view3d.setLooks(looks);
+  net.conns.forEach(c=>c.send({looks}));
+}
+// at most about ten updates a second while the view is moving
+function sendLook(y,p){
+  if(!net.role)return;
+  myLook=[y,p];
+  if(lookTimer)return;
+  lookTimer=setTimeout(()=>{
+    lookTimer=null;
+    if(net.role==='guest')net.link.send({t:'look',v:myLook});
+    else if(net.role==='host'){looks[0]=myLook;shareLooks()}
+  },100);
+}
 function lost(){
   if(!net.role)return;
   clearTimeout(timer);$('game').hidden=true;$('go').hidden=true;
@@ -326,7 +342,11 @@ $('host').onclick=()=>{
     c.on('open',()=>{
       if(S||net.conns.length>=3){c.send({full:true});return}
       net.conns.push(c);count();
-      c.on('data',a=>apply(net.conns.indexOf(c)+1,a));
+      c.on('data',a=>{
+        const who=net.conns.indexOf(c)+1;
+        if(a&&a.t==='look'){if(Array.isArray(a.v)){looks[who]=[+a.v[0]||0,+a.v[1]||0];shareLooks()}return}
+        apply(who,a);
+      });
       c.on('close',()=>{if(S)return lost();net.conns.splice(net.conns.indexOf(c),1);count()});
     });
   });
@@ -343,6 +363,7 @@ $('join').onclick=()=>{
     net.link.on('open',()=>say('들어왔습니다. 방장이 시작할 때까지 기다려 주세요.'));
     net.link.on('close',lost);
     net.link.on('data',d=>{
+      if(d.looks){if(view3d)view3d.setLooks(d.looks);return}
       if(d.full)return say('방이 가득 찼거나 이미 시작했습니다.');
       const pick=S&&S.turn===d.me&&d.state.turn===d.me?S.pick:null;
       net.me=d.me;S=d.state;S.pick=pick;moves=d.moves;$('online').hidden=true;render();
@@ -458,7 +479,8 @@ const view3d=(()=>{
     cam.lookAt(eye[0]-Math.sin(yaw)*Math.cos(down),eye[1]-Math.sin(down),eye[2]-Math.cos(yaw)*Math.cos(down));
     cam.updateMatrixWorld();
   }
-  function move(){place();tags();gl.render(scene,cam)}
+  function move(){place();tags();gl.render(scene,cam);if(typeof sendLook==='function')sendLook(yaw,pitch)}
+  let looks={};
   let last=null;const el=gl.domElement;
   el.onpointerdown=e=>{last=[e.clientX,e.clientY];el.setPointerCapture(e.pointerId)};
   el.onpointermove=e=>{if(!last)return;
@@ -515,7 +537,8 @@ const view3d=(()=>{
         const c=add(s.fan,cardGeo,sides,(i-(count-1)/2)*.085,-Math.abs(i-(count-1)/2)*.012,i*.008);
         c.rotation.z=-(i-(count-1)/2)*.09;
       }
-      s.ring.visible=S.turn===p&&!S.over;scene.add(s.g);seats[p]=s;
+      s.ring.visible=S.turn===p&&!S.over;
+      if(looks[p])s.head.rotation.set(-looks[p][1],looks[p][0],0);scene.add(s.g);seats[p]=s;
     }
     active=S.over?-1:S.turn;
     cards();hold(me);tags();gl.render(scene,cam);
@@ -539,11 +562,13 @@ const view3d=(()=>{
     if(!stage.clientWidth||!seats.length)return;
     seats.forEach((s,p)=>{if(!s)return;const on=p===active&&!calm;
       s.g.position.y=on?Math.abs(Math.sin(t/220))*.09:0;
+      const l=looks[p]||[0,0];
+      s.head.rotation.y+=(l[0]-s.head.rotation.y)*.25;s.head.rotation.x+=(-l[1]-s.head.rotation.x)*.25;
       s.head.rotation.z=calm?0:Math.sin(t/900+p*2)*.07});
     gl.render(scene,cam);
   })(0);
   addEventListener('resize',()=>{if(fit())move()});
-  return{sync};
+  return{sync,setLooks:v=>looks=v,headOf:p=>seats[p]&&seats[p].head.rotation.y};
 })();
 if(view3d&&S)render();
 </script>
