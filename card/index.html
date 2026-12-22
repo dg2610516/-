@@ -36,8 +36,8 @@ details{margin-top:14px;color:var(--dim);text-align:left;font-size:14px}
 </style>
 <h1>한 장 남았다</h1>
 <div id="start">
-  <button data-n="1">컴퓨터 1명</button><button data-n="2">컴퓨터 2명</button><button data-n="3">컴퓨터 3명</button>
-  <button data-f="2">친구랑 2명</button><button data-f="3">친구랑 3명</button><button data-f="4">친구랑 4명</button>
+  <div class="group"><p>컴퓨터와 대결</p><div class="row"><button data-n="1">컴퓨터 1명</button><button data-n="2">컴퓨터 2명</button><button data-n="3">컴퓨터 3명</button></div></div>
+  <div class="group"><p>친구랑 폰 하나로</p><div class="row"><button data-f="2">친구랑 2명</button><button data-f="3">친구랑 3명</button><button data-f="4">친구랑 4명</button></div></div>
 </div>
 <div id="online">
   <p>각자 폰으로 함께하기</p>
@@ -76,6 +76,37 @@ details{margin-top:14px;color:var(--dim);text-align:left;font-size:14px}
   <p>카드가 2장일 때, 내기 <b>전에</b> "한 장!"을 누르세요. 안 누르면 벌칙으로 2장을 받습니다.</p>
 </details>
 </main>
+<style>
+/* look */
+body{background:radial-gradient(1200px 700px at 50% -10%,#3b3470,#191634 60%,#100e24) fixed;color:#f6f2ff}
+main{padding:16px 12px}
+h1{font-size:30px;letter-spacing:-.03em;margin:10px 0 18px;text-shadow:0 4px 0 #0005}
+h1::after{content:"●  ▲  ■  ★";display:block;font-size:12px;letter-spacing:.35em;color:#ffcf5c;text-shadow:none;margin-top:6px}
+button{border-radius:999px;background:#fff7e8;color:#221d45;box-shadow:0 4px 0 #0006}
+button:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 #0006}
+.group{background:#ffffff12;border:1px solid #ffffff1f;border-radius:20px;padding:12px;margin:10px auto;max-width:420px}
+.group p{margin:0 0 10px;font-size:14px;color:#c9c2ee}
+.group .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+#start{display:block}
+#online{background:#ffffff12;border:1px solid #ffffff1f;border-radius:20px;padding:12px;margin:10px auto;max-width:420px;box-sizing:border-box}
+.bot{background:#ffffff14;border-radius:999px;border:2px solid #ffffff1f;font-size:14px}
+.turn{border-color:#ffcf5c;background:#ffcf5c26;box-shadow:0 0 18px #ffcf5c55}
+#table{background:radial-gradient(closest-side,#ffffff1c,#ffffff08);border-radius:50%;padding:26px 0;max-width:360px;margin:14px auto 8px}
+#color{display:inline-block;background:#0005;border-radius:999px;padding:6px 16px;font-size:14px}
+#msg{color:#c9c2ee}
+.card{width:66px;height:96px;border:0;border-radius:12px;background:#fff7e8;padding:5px;position:relative;box-shadow:0 5px 10px #0007;text-shadow:none}
+.card b{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:30px 30px 8px 8px;background:var(--c);font-size:32px;text-shadow:0 2px 0 #0004}
+.card.word b{font-size:15px}
+.card i{position:absolute;font-style:normal;font-size:12px;line-height:1;color:var(--c);z-index:1}
+.card i:first-child{top:4px;left:4px;font-size:10px}.card i:last-child{right:8px;bottom:7px;color:#fff}
+.c0{--c:#f0654f}.c1{--c:#119e93}.c2{--c:#7c5cd0}.c3{--c:#d99411}.wild{--c:#2a2550}
+#picker button{background:var(--c)}
+.back{background:#2a2550;border:4px solid #fff7e8}
+.back::after{content:"★";color:#ffcf5c;font-size:30px}
+#hand{gap:8px}
+#hand .card:disabled{opacity:1;color:#fff}
+details{color:#c9c2ee}
+</style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script>
 const COLORS=['산호','청록','보라','겨자'],SHAPES=['●','▲','■','★'],LABEL={skip:'쉼',rev:'거꾸로',d2:'+2',wild:'색변경',w4:'+4'};
@@ -186,7 +217,8 @@ function botMove(){
 function cardEl(x,tag){
   const e=document.createElement(tag),label=LABEL[x.v]||x.v;
   e.className='card '+(x.c<0?'wild':'c'+x.c)+(label.length>2?' word':'');
-  e.innerHTML=`<small>${x.c<0?'◆':SHAPES[x.c]}</small>${label}`;
+  const mark=x.c<0?'◆':SHAPES[x.c];
+  e.innerHTML=`<i>${mark}</i><b>${label}</b><i>${mark}</i>`;
   e.setAttribute('aria-label',(x.c<0?'':COLORS[x.c]+' ')+label);
   return e;
 }
