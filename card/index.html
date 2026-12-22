@@ -466,13 +466,14 @@ const view3d=(()=>{
     pitch=Math.min(.4,Math.max(-.2,pitch+(e.clientY-last[1])*.003));
     last=[e.clientX,e.clientY];move()};
   el.onpointerup=el.onpointercancel=()=>last=null;
-  // wheel or two-finger swipe turns the head without clicking; Shift looks up and down
+  // two-finger swipe looks around without clicking; with a wheel, Shift turns left and right
   stage.addEventListener('wheel',e=>{
     if(e.ctrlKey)return;
     e.preventDefault();
-    const d=(Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY)*(e.deltaMode===1?32:1);
-    if(e.shiftKey)pitch=Math.min(.4,Math.max(-.2,pitch+d*.001));
-    else yaw=Math.min(1.6,Math.max(-1.6,yaw-d*.002));
+    const k=e.deltaMode===1?32:1;let x=e.deltaX*k,y=e.deltaY*k;
+    if(e.shiftKey&&!x){x=y;y=0}
+    yaw=Math.min(1.6,Math.max(-1.6,yaw-x*.002));
+    pitch=Math.min(.4,Math.max(-.2,pitch-y*.0012));
     move();
   },{passive:false});
   const home=document.createElement('button');home.id='home';home.textContent='정면 보기';stage.appendChild(home);
