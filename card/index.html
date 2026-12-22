@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>한 장 남았다</title>
+<title>한 장 남았다 - 친구랑 하는 카드 게임</title>
+<meta name="description" content="학생이 만든 취미용 카드 게임입니다. 로그인, 결제, 개인정보 입력이 없습니다.">
 <meta name="claude:search" content="색이나 숫자를 맞춰 손패를 먼저 비우는 카드 게임. 컴퓨터 상대 1~3명과 겨룬다. 원카드류의 버리기 카드 게임이다.">
 <style>
 :root{--bg:#14322e;--fg:#f4f1e8;--dim:#a9c2bb;--panel:#1d453f}
@@ -41,8 +42,9 @@ details{margin-top:14px;color:var(--dim);text-align:left;font-size:14px}
 </div>
 <div id="online">
   <p>각자 폰으로 함께하기</p>
+  <p style="font-size:12px">방 번호는 친구끼리 같은 게임판에 들어가기 위한 숫자입니다. 문자 인증번호나 비밀번호가 아닙니다.</p>
   <button id="host">방 만들기</button>
-  <input id="code" inputmode="numeric" maxlength="6" placeholder="방 코드 6자리" aria-label="방 코드">
+  <input id="code" inputmode="numeric" maxlength="6" placeholder="게임 방 번호" aria-label="게임 방 번호">
   <button id="join">들어가기</button>
   <p id="lobby" aria-live="polite"></p>
   <button id="go" hidden>게임 시작</button>
@@ -67,6 +69,7 @@ details{margin-top:14px;color:var(--dim);text-align:left;font-size:14px}
   </div>
   <div id="hand"></div>
 </div>
+<p style="font-size:12px;color:#c9c2ee">취미로 만든 카드 게임입니다. 로그인, 결제, 개인정보 입력이 없습니다.</p>
 <details>
   <summary>규칙</summary>
   <p><b>각자 폰</b>: 한 명이 방을 만들고 나머지는 코드를 입력합니다(2~4명).</p>
@@ -362,7 +365,7 @@ $('host').onclick=()=>{
 $('go').onclick=()=>{$('go').hidden=$('online').hidden=true;start(net.conns.length,true)};
 $('join').onclick=()=>{
   const code=$('code').value.trim();
-  if(!/^\d{6}$/.test(code))return say('방 코드 6자리를 입력하세요.');
+  if(!/^\d{6}$/.test(code))return say('게임 방 번호 6자리를 입력하세요.');
   if(!window.Peer)return say('연결 기능을 불러오지 못했습니다.');
   net.role='guest';net.peer=new Peer();begin();say('연결 중…');
   net.peer.on('error',()=>{say('방에 들어가지 못했습니다. 코드를 확인하고 새로고침해 주세요.')});
