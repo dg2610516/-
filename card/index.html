@@ -355,7 +355,7 @@ const boot=d=>{if(d&&d.hands){S=d;render()}};
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
 </script>
 <style>
-.on3d #stage{position:relative;height:min(52vh,430px);min-height:300px;margin:0 -12px}
+.on3d #stage{position:relative;height:calc(100vh - 70px);height:calc(100dvh - 70px);min-height:520px;margin:0 -12px;overflow:hidden}
 #stage canvas{position:absolute;inset:0;width:100%;height:100%;display:none}
 .on3d #stage canvas{display:block}
 .on3d #bots{position:absolute;inset:0;pointer-events:none;display:block}
@@ -364,8 +364,22 @@ window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?
 .on3d #table{display:contents}
 .on3d #deck,.on3d #top{position:absolute;transform:translate(-50%,-50%);opacity:0;width:66px;height:96px;z-index:2}
 #stage canvas{touch-action:none;cursor:grab}
-#home{position:absolute;right:8px;bottom:6px;z-index:3;font-size:12px;padding:6px 10px;display:none}
+#home{position:absolute;right:8px;top:6px;z-index:3;font-size:12px;padding:6px 10px;display:none}
 .on3d #home{display:block}
+#ui{display:contents}
+.on3d #ui{display:block;position:absolute;left:0;right:0;bottom:0;pointer-events:none;z-index:4}
+.on3d #ui button{pointer-events:auto}
+.on3d #color{font-size:12px;padding:4px 12px}
+.on3d #msg{min-height:0;margin:4px 8px;font-size:13px;color:#fff;text-shadow:0 1px 4px #000}
+.on3d #hand{display:block;position:relative;height:165px;padding:0}
+.on3d #hand .card{position:absolute;width:80px;height:118px;transform-origin:50% 120%}
+.on3d #hand .card b{justify-content:flex-start;align-items:flex-start;box-sizing:border-box;padding:16px 0 0 5px;font-size:24px}
+.on3d #hand .card.word b{font-size:13px;writing-mode:vertical-rl;text-orientation:upright;letter-spacing:-1px}
+.mitt{display:none}
+.on3d .mitt{display:block;position:absolute;bottom:-34px;width:84px;height:80px;border-radius:50% 50% 30% 30%;background:var(--skin);box-shadow:inset 0 -14px 20px #0004,0 -3px 8px #0005;z-index:3;pointer-events:none}
+.mitt::after{content:"";position:absolute;top:-16px;width:30px;height:46px;border-radius:50%;background:var(--skin);box-shadow:inset 0 -6px 10px #0003}
+.mitt.l{left:calc(50% - 120px);transform:rotate(18deg)}.mitt.l::after{right:6px;transform:rotate(25deg)}
+.mitt.r{right:calc(50% - 120px);transform:rotate(-18deg)}.mitt.r::after{left:6px;transform:rotate(-25deg)}
 .on3d h1{font-size:20px;margin:0}.on3d h1::after{display:none}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -394,6 +408,7 @@ const view3d=(()=>{
   const SKIN=[0xff9f80,0x7fd4c6,0xb59cf0,0xf6c85f];
   function figure(p){
     const g=new T.Group(),skin=mat(SKIN[p]),dark=mat(0x1b1833),cream=mat(0xfff7e8);
+    add(g,tube(.42,.42,.12),mat(0x9a6440),0,-.4,0);add(g,tube(.09,.16,.6),mat(0x6d442d),0,-.74,0);
     add(g,tube(.3,.46,.75),skin,0,.05,0);
     const head=new T.Group();head.position.y=.76;g.add(head);
     add(head,ball(.4),skin);
@@ -434,9 +449,9 @@ const view3d=(()=>{
   }
   // drag to look around
   function place(){
-    const back=Math.max(1,1.05/cam.aspect),R=Math.hypot(1.9,4.25)*back,e=Math.min(1.25,Math.max(.22,Math.atan2(1.9,4.25)+pitch));
-    cam.position.set(Math.sin(yaw)*Math.cos(e)*R,.2+Math.sin(e)*R,-.35+Math.cos(yaw)*Math.cos(e)*R);
-    cam.lookAt(0,.2,-.35);cam.updateMatrixWorld();
+    const R=4.3,e=Math.min(1.25,Math.max(.22,.5+pitch));
+    cam.position.set(Math.sin(yaw)*Math.cos(e)*R,.25+Math.sin(e)*R,-.3+Math.cos(yaw)*Math.cos(e)*R);
+    cam.lookAt(0,.25,-.3);cam.updateMatrixWorld();
   }
   function move(){place();tags();gl.render(scene,cam)}
   let last=null;const el=gl.domElement;
@@ -453,6 +468,8 @@ const view3d=(()=>{
   function fit(){
     const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return false;
     gl.setSize(w,h,false);cam.aspect=w/h;
+    cam.fov=Math.min(82,Math.max(42,2*Math.atan(Math.tan(.54)/cam.aspect)*180/Math.PI));
+    cam.setViewOffset(w,h,0,h*.07,w,h);
     cam.updateProjectionMatrix();place();return true;
   }
   function tags(){
@@ -486,7 +503,20 @@ const view3d=(()=>{
       s.ring.visible=S.turn===p&&!S.over;scene.add(s.g);seats[p]=s;
     }
     active=S.over?-1:S.turn;
-    cards();tags();gl.render(scene,cam);
+    cards();hold(me);tags();gl.render(scene,cam);
+  }
+  // the hand is held at the bottom of the screen
+  const ui=document.createElement('div');ui.id='ui';stage.appendChild(ui);
+  for(const id of['color','msg','picker','actions','hand'])ui.appendChild($(id));
+  const mitts=['l','r'].map(c=>{const m=document.createElement('div');m.className='mitt '+c;ui.appendChild(m);return m});
+  function hold(me){
+    const list=Array.from($('hand').children),n=list.length,w=stage.clientWidth,mid=(n-1)/2;
+    const gap=n>1?Math.min(46,(w-124)/(n-1)):0;
+    list.forEach((e,i)=>{
+      const k=n>1?(i-mid)/mid:0;
+      e.style.left=(w/2+(i-mid)*gap-40)+'px';e.style.bottom=(34-k*k*22)+'px';e.style.transform=`rotate(${k*Math.min(12,n*3)}deg)`;
+    });
+    mitts.forEach(m=>{m.style.display=me<0?'none':'';if(me>=0)m.style.setProperty('--skin','#'+SKIN[me].toString(16).padStart(6,'0'))});
   }
   const calm=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
   (function loop(t){
