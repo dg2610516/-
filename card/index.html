@@ -322,6 +322,10 @@ function sendLook(y,p){
     else if(net.role==='host'){looks[0]=myLook;shareLooks()}
   },100);
 }
+function sendFx(k){
+  if(net.role==='guest')net.link.send({t:'fx',k});
+  else if(net.role==='host')net.conns.forEach(c=>c.send({fx:k,who:0}));
+}
 function lost(){
   if(!net.role)return;
   clearTimeout(timer);$('game').hidden=true;$('go').hidden=true;
@@ -344,6 +348,10 @@ $('host').onclick=()=>{
       net.conns.push(c);count();
       c.on('data',a=>{
         const who=net.conns.indexOf(c)+1;
+        if(a&&a.t==='fx'){
+          if(view3d)view3d.fx(a.k,who);
+          net.conns.forEach(o=>{if(o!==c)o.send({fx:a.k,who})});return;
+        }
         if(a&&a.t==='look'){if(Array.isArray(a.v)){looks[who]=[+a.v[0]||0,+a.v[1]||0];shareLooks()}return}
         apply(who,a);
       });
@@ -363,6 +371,7 @@ $('join').onclick=()=>{
     net.link.on('open',()=>say('들어왔습니다. 방장이 시작할 때까지 기다려 주세요.'));
     net.link.on('close',lost);
     net.link.on('data',d=>{
+      if(d.fx!==undefined){if(view3d)view3d.fx(d.fx,d.who);return}
       if(d.looks){if(view3d)view3d.setLooks(d.looks);return}
       if(d.full)return say('방이 가득 찼거나 이미 시작했습니다.');
       const pick=S&&S.turn===d.me&&d.state.turn===d.me?S.pick:null;
@@ -396,6 +405,9 @@ window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?
 .on3d #hand .card{position:absolute;width:80px;height:118px;transform-origin:50% 120%}
 .on3d #hand .card b{justify-content:flex-start;align-items:flex-start;box-sizing:border-box;padding:16px 0 0 5px;font-size:24px}
 .on3d #hand .card.word b{font-size:13px;writing-mode:vertical-rl;text-orientation:upright;letter-spacing:-1px}
+.emotes{position:absolute;left:8px;top:6px;display:flex;gap:6px;z-index:5}
+.emotes button{width:36px;height:36px;padding:0;font-size:18px}
+.bubble{position:absolute;transform:translate(-50%,-100%);font-size:34px;background:#fff7e8;border-radius:18px;padding:2px 10px;z-index:6;pointer-events:none;box-shadow:0 4px 10px #0007}
 .mitt{display:none}
 .on3d .mitt{display:block;position:absolute;bottom:-34px;width:84px;height:80px;border-radius:50% 50% 30% 30%;background:var(--skin);box-shadow:inset 0 -14px 20px #0004,0 -3px 8px #0005;z-index:3;pointer-events:none}
 .mitt::after{content:"";position:absolute;top:-16px;width:30px;height:46px;border-radius:50%;background:var(--skin);box-shadow:inset 0 -6px 10px #0003}
@@ -561,14 +573,81 @@ const view3d=(()=>{
     requestAnimationFrame(loop);
     if(!stage.clientWidth||!seats.length)return;
     seats.forEach((s,p)=>{if(!s)return;const on=p===active&&!calm;
-      s.g.position.y=on?Math.abs(Math.sin(t/220))*.09:0;
+      const h=(performance.now()-(hop[p]||-1e4))/700;
+      s.g.position.y=(on?Math.abs(Math.sin(t/220))*.09:0)+(h<1&&!calm?Math.abs(Math.sin(h*Math.PI*2))*.3:0);
       const l=looks[p]||[0,0];
       s.head.rotation.y+=(l[0]-s.head.rotation.y)*.25;s.head.rotation.x+=(-l[1]-s.head.rotation.x)*.25;
       s.head.rotation.z=calm?0:Math.sin(t/900+p*2)*.07});
     gl.render(scene,cam);
   })(0);
   addEventListener('resize',()=>{if(fit())move()});
-  return{sync,setLooks:v=>looks=v,headOf:p=>seats[p]&&seats[p].head.rotation.y};
+  // table toys and emotes
+  const FACES=['😄','😡','😭','👏','😱'];
+  const chicken=new T.Group(),bell=new T.Group();
+  {const y=mat(0xf7d34a),red=mat(0xe5484d),o=mat(0xf08c2e),dark=mat(0x1b1833);
+   const body=add(chicken,ball(.2),y,0,.18,0);body.scale.set(1,.85,1.5);
+   add(chicken,tube(.07,.09,.34),y,0,.4,.2).rotation.x=.35;
+   add(chicken,ball(.11),y,0,.6,.28);
+   for(let i=0;i<3;i++)add(chicken,ball(.04),red,0,.72-(i===1?0:.02),.22+i*.055);
+   add(chicken,new T.ConeGeometry(.045,.14,10),o,0,.58,.42).rotation.x=Math.PI/2;
+   for(const d of[-1,1]){add(chicken,ball(.022),dark,d*.075,.63,.35);add(chicken,tube(.02,.02,.14),o,d*.08,.04,0)}
+   const gold=mat(0xd9a441,{metalness:.6,roughness:.3});
+   add(bell,tube(.27,.3,.05),dark,0,.03,0);
+   const dome=add(bell,new T.SphereGeometry(.24,24,12,0,Math.PI*2,0,Math.PI/2),gold,0,.06,0);
+   add(bell,ball(.055),gold,0,.33,0);}
+  chicken.position.set(-1.15,.1,.85);chicken.rotation.y=.7;bell.position.set(1.15,.1,.85);
+  scene.add(chicken,bell);
+  let audio=null;
+  function tone(type,from,to,len,vol){
+    try{
+      audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume();
+      const o=audio.createOscillator(),g=audio.createGain(),now=audio.currentTime;
+      o.type=type;o.frequency.setValueAtTime(from,now);o.frequency.exponentialRampToValueAtTime(to,now+len);
+      g.gain.setValueAtTime(vol,now);g.gain.exponentialRampToValueAtTime(.001,now+len);
+      o.connect(g);g.connect(audio.destination);o.start(now);o.stop(now+len);
+    }catch(e){}
+  }
+  const hop={};
+  const squash=o=>{const t0=performance.now();(function step(){const k=(performance.now()-t0)/300;
+    o.scale.set(1+.25*Math.sin(k*Math.PI),1-.35*Math.sin(Math.min(k,1)*Math.PI),1+.25*Math.sin(k*Math.PI));
+    if(k<1)requestAnimationFrame(step);else o.scale.set(1,1,1)})()};
+  // show an effect: k is 'chicken', 'bell' or a face number; who is the player
+  function fx(k,who){
+    if(k==='chicken'){tone('sawtooth',900,420,.35,.12);squash(chicken);return}
+    if(k==='bell'){tone('sine',1568,1500,.9,.2);squash(bell);return}
+    if(!FACES[k])return;
+    hop[who]=performance.now();
+    const b=document.createElement('div');b.className='bubble';b.textContent=FACES[k];
+    const seat=seats[who];
+    if(seat){const v=new T.Vector3(seat.g.position.x,1.9,seat.g.position.z).project(cam);
+      b.style.left=Math.min(stage.clientWidth-36,Math.max(36,(v.x+1)/2*stage.clientWidth))+'px';
+      b.style.top=Math.max(60,(1-v.y)/2*stage.clientHeight)+'px'}
+    else{b.style.left='50%';b.style.top='62%'}
+    stage.appendChild(b);setTimeout(()=>b.remove(),1800);
+  }
+  let lastFx=0;
+  function use(k){
+    if(!S||!stage.clientWidth||Date.now()-lastFx<500)return;lastFx=Date.now();
+    const who=typeof net!=='undefined'&&net.role?net.me:S.friends?S.turn:0;
+    fx(k,who);if(typeof sendFx==='function')sendFx(k);
+  }
+  const bar=document.createElement('div');bar.className='emotes';stage.appendChild(bar);
+  FACES.forEach((f,i)=>{const b=document.createElement('button');b.textContent=f;b.title=`감정표현 (${i+1} 키)`;b.onclick=()=>use(i);bar.appendChild(b)});
+  addEventListener('keydown',e=>{
+    if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.target.tagName==='INPUT')return;
+    const n=['Digit1','Digit2','Digit3','Digit4','Digit5'].indexOf(e.code);
+    if(n>=0)use(n);else if(e.code==='KeyQ')use('chicken');else if(e.code==='KeyW')use('bell');
+  });
+  const ray=new T.Raycaster();let press=null;
+  el.addEventListener('pointerdown',e=>press=[e.clientX,e.clientY]);
+  el.addEventListener('pointerup',e=>{
+    if(!press||Math.hypot(e.clientX-press[0],e.clientY-press[1])>8)return;
+    const r=el.getBoundingClientRect();
+    ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:1-(e.clientY-r.top)/r.height*2},cam);
+    if(ray.intersectObject(chicken,true).length)use('chicken');
+    else if(ray.intersectObject(bell,true).length)use('bell');
+  });
+  return{fx,spot:k=>{const v=(k==='bell'?bell:chicken).position.clone();v.y+=.2;v.project(cam);return[(v.x+1)/2*stage.clientWidth,(1-v.y)/2*stage.clientHeight]},sync,setLooks:v=>looks=v,headOf:p=>seats[p]&&seats[p].head.rotation.y};
 })();
 if(view3d&&S)render();
 </script>
